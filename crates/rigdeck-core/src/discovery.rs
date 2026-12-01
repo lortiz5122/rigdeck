@@ -2,9 +2,6 @@
 //!
 //! - Icom: the IC-7300's USB bridge reports a serial number starting with `IC-` (for example
 //!   `IC-7300 01234567`, Silicon Labs CP2102).
-//! - Yaesu FT-991A: a Silicon Labs CP2105 dual UART. The CAT manual says CAT runs over its
-//!   "Enhanced" COM port; which macOS device that is depends on the driver, so the lower-numbered
-//!   interface is offered first and both are listed (guess until tested with the radio).
 
 use crate::rig::RigKind;
 
@@ -16,16 +13,11 @@ pub struct PortInfo {
     pub guess: Option<RigKind>,
 }
 
-pub fn classify(serial: Option<&str>, product: Option<&str>) -> Option<RigKind> {
+pub fn classify(serial: Option<&str>, _product: Option<&str>) -> Option<RigKind> {
     if let Some(s) = serial
         && s.starts_with("IC-")
     {
         return Some(RigKind::IcomIc7300);
-    }
-    if let Some(p) = product
-        && p.contains("CP2105")
-    {
-        return Some(RigKind::YaesuFt991a);
     }
     None
 }
@@ -63,7 +55,6 @@ mod tests {
     #[test]
     fn classifies_known_bridges() {
         assert_eq!(classify(Some("IC-7300 01234567"), Some("CP2102 USB to UART Bridge Controller")), Some(RigKind::IcomIc7300));
-        assert_eq!(classify(Some("00A50791"), Some("CP2105 Dual USB to UART Bridge Controller")), Some(RigKind::YaesuFt991a));
         assert_eq!(classify(Some("123"), Some("FT232R")), None);
     }
 

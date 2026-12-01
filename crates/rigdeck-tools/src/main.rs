@@ -2,7 +2,7 @@
 //!
 //! ```text
 //! rigdeck-tools ports
-//! rigdeck-tools sim ic7300|ft991a [--sweeps N] [--pixels N]
+//! rigdeck-tools sim ic7300 [--sweeps N] [--pixels N]
 //! rigdeck-tools probe   --rig R [--port P] [--baud B]
 //! rigdeck-tools control-check --rig R [--port P]
 //! rigdeck-tools cycles  --rig R [--port P] [--count 50]
@@ -14,13 +14,13 @@
 //! rigdeck-tools rigctld --rig R [--port P] [--listen 4533] [--lan] [--allow IP] [--allow-tx]
 //! rigdeck-tools clock   --rig R [--port P] [--utc-offset-hours H]
 //! ```
-//! `R` is `ic7300` or `ft991a`. Without `--port` the radio is found by its USB description.
+//! `R` is `ic7300`. Without `--port` the radio is found by its USB description.
 
 use rigdeck_core::engine::{Engine, EngineConfig};
 use rigdeck_core::memory::{self, MemoryChannel};
 use rigdeck_core::rig::{Event, Request, RigKind};
 use rigdeck_core::rigctld::{RigctldConfig, RigctldServer};
-use rigdeck_core::sim::{Ft991aSim, Ic7300Sim, SimHandle};
+use rigdeck_core::sim::{Ic7300Sim, SimHandle};
 use rigdeck_core::transport::{PtyMaster, RecordingTransport, SerialTransport, Transport};
 use rigdeck_core::{discovery, driver};
 use std::collections::HashMap;
@@ -75,8 +75,7 @@ impl Args {
 fn rig_kind(s: &str) -> Result<RigKind, String> {
     match s.to_ascii_lowercase().as_str() {
         "ic7300" | "ic-7300" => Ok(RigKind::IcomIc7300),
-        "ft991a" | "ft-991a" => Ok(RigKind::YaesuFt991a),
-        _ => Err(format!("unknown radio {s:?}: use ic7300 or ft991a")),
+        _ => Err(format!("unknown radio {s:?}: use ic7300")),
     }
 }
 
@@ -147,13 +146,6 @@ fn run(args: &Args) -> Result<(), String> {
                     s.pixels = args.num("pixels", 475);
                     for ch in rigdeck_core::sim::sample_memories(kind) {
                         s.store(&ch);
-                    }
-                    Box::new(SimHandle::spawn(s, Box::new(master)))
-                }
-                RigKind::YaesuFt991a => {
-                    let mut s = Ft991aSim::default();
-                    for ch in rigdeck_core::sim::sample_memories(kind) {
-                        s.store(ch);
                     }
                     Box::new(SimHandle::spawn(s, Box::new(master)))
                 }
@@ -277,7 +269,7 @@ fn run(args: &Args) -> Result<(), String> {
                 let caps = e.capabilities().clone();
                 let all = read_channels(&e, caps.memory_channels.clone())?;
                 let stamp = std::process::Command::new("date").env("TZ", "America/New_York").arg("+%Y%m%d-%H%M%S").output().map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string()).unwrap_or_default();
-                let path = format!("{dir}/{}-memories-backup-{stamp}.csv", match kind { RigKind::IcomIc7300 => "ic7300", RigKind::YaesuFt991a => "ft991a" });
+                let path = format!("{dir}/{}-memories-backup-{stamp}.csv", match kind { RigKind::IcomIc7300 => "ic7300" });
                 std::fs::write(&path, memory::export_csv(kind, &all)).map_err(|x| x.to_string())?;
                 println!("backup of {} channels: {path}", all.len());
                 let changes = memory::preview(&all, &planned);

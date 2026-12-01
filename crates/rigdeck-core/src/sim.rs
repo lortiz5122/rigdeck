@@ -3,15 +3,13 @@
 //! - [`Ic7300Sim`] answers CI-V as described in the IC-7300 manual, streams scope sweeps when
 //!   the scope and its data output are on, and refuses (FA) the commands the real radio was seen
 //!   refusing in AM/FM (twin PBT 14 07/14 08, filter width 1A 03) and scanning (0E).
-//! - [`Ft991aSim`] answers Yaesu CAT and pushes changes when Auto Information is on.
 //!
 //! Run one behind a pseudo-terminal with the `rigdeck-sim` tool and connect the app to the
 //! printed `/dev/ttys…` path.
 
 use crate::bcd;
-use crate::cat::{self, encode_mt};
 use crate::civ::{self, Frame, FrameDecoder};
-use crate::memory::{MemoryChannel, MemoryExtra};
+use crate::memory::MemoryChannel;
 use crate::rig::{Mode, ModeSetting, RigKind, ScopeMode};
 use crate::scope::{Sweep, encode_sweep};
 use crate::transport::Transport;
@@ -374,172 +372,6 @@ impl SimRadio for Ic7300Sim {
     }
 }
 
-// ------------------------------------------------------------------ FT-991A
-
-#[derive(Debug, Clone)]
-pub struct Ft991aSim {
-    pub frequency_a: u64,
-    pub frequency_b: u64,
-    pub mode: ModeSetting,
-    pub power_w: u16,
-    pub tx: bool,
-    pub s_meter: u16,
-    pub auto_information: bool,
-    pub memories: Vec<Option<MemoryChannel>>,
-    pub refused: u64,
-    buf: Vec<u8>,
-    pending_out: Vec<u8>,
-}
-
-impl Default for Ft991aSim {
-    fn default() -> Self {
-        Self {
-            frequency_a: 7_074_000,
-            frequency_b: 14_074_000,
-            mode: ModeSetting { mode: Mode::Usb, filter: None, data: true },
-            power_w: 50,
-            tx: false,
-            s_meter: 40,
-            auto_information: false,
-            memories: vec![None; 118],
-            refused: 0,
-            buf: Vec::new(),
-            pending_out: Vec::new(),
-        }
-    }
-}
-
-impl Ft991aSim {
-    pub fn turn_dial(&mut self, hz: u64) {
-        self.frequency_a = hz;
-        if self.auto_information {
-            self.pending_out.extend(format!("FA{hz:09};").bytes());
-        }
-    }
-
-    fn ng(&mut self) -> String {
-        self.refused += 1;
-        "?;".into()
-    }
-
-    fn handle(&mut self, msg: &str) -> String {
-        let code = msg.get(0..2).unwrap_or("").to_ascii_uppercase();
-        let p = msg.get(2..).unwrap_or("");
-        let three = |s: &str| s.len() == 3 && s.chars().all(|c| c.is_ascii_digit());
-        match (code.as_str(), p) {
-            ("ID", "") => "ID0670;".into(),
-            ("FA", "") => format!("FA{:09};", self.frequency_a),
-            ("FB", "") => format!("FB{:09};", self.frequency_b),
-            ("FA" | "FB", f) if f.len() == 9 => match f.parse::<u64>() {
-                Ok(hz) if (30_000..=470_000_000).contains(&hz) => {
-                    if code == "FA" {
-                        self.frequency_a = hz;
-                    } else {
-                        self.frequency_b = hz;
-                    }
-                    String::new()
-                }
-                _ => self.ng(),
-            },
-            ("MD", "0") => format!("MD0{};", cat::mode_char(self.mode).unwrap()),
-            ("MD", m) if m.len() == 2 && m.starts_with('0') => match cat::mode_from_char(m.chars().nth(1).unwrap()) {
-                Some(ms) => {
-                    self.mode = ms;
-                    if self.auto_information {
-                        self.pending_out.extend(format!("MD0{};", cat::mode_char(ms).unwrap()).bytes());
-                    }
-                    String::new()
-                }
-                None => self.ng(),
-            },
-            ("SM", "0") => format!("SM0{:03};", self.s_meter.min(255)),
-            ("PC", "") => format!("PC{:03};", self.power_w),
-            ("PC", v) if three(v) => match v.parse::<u16>() {
-                Ok(w) if (5..=100).contains(&w) => {
-                    self.power_w = w;
-                    String::new()
-                }
-                _ => self.ng(),
-            },
-            ("RM", m) if m.len() == 1 => {
-                let v = match m {
-                    "1" => self.s_meter,
-                    "4" => u16::from(self.tx) * 30,
-                    "5" => u16::from(self.tx) * self.power_w * 2,
-                    "6" => u16::from(self.tx) * 20,
-                    _ => return self.ng(),
-                };
-                format!("RM{m}{v:03};")
-            }
-            ("TX", "") => format!("TX{};", if self.tx { 2 } else { 0 }),
-            ("TX", v) if v == "0" || v == "1" => {
-                self.tx = v == "1";
-                String::new()
-            }
-            ("AI", "") => format!("AI{};", u8::from(self.auto_information)),
-            ("AI", v) if v == "0" || v == "1" => {
-                self.auto_information = v == "1";
-                String::new()
-            }
-            ("IF", "") => format!("IF001{:09}+000000{}00000;", self.frequency_a, cat::mode_char(self.mode).unwrap()),
-            ("MT", n) if three(n) => {
-                let k: usize = n.parse().unwrap_or(0);
-                match self.memories.get(k).cloned().flatten() {
-                    Some(ch) if (1..=117).contains(&k) => encode_mt(&ch).unwrap_or_else(|| "?;".into()),
-                    _ => self.ng(),
-                }
-            }
-            ("MT", body) if body.len() == 38 => {
-                let parsed = {
-                    let mut tmp = crate::cat::YaesuCat::ft991a();
-                    use crate::protocol::Protocol;
-                    tmp.feed(format!("MT{body};").as_bytes())
-                };
-                match parsed.first() {
-                    Some(crate::protocol::Incoming::Message { events, .. }) => match events.first() {
-                        Some(crate::rig::Event::Memory(ch)) if (1..=117).contains(&ch.number) => {
-                            let n = ch.number as usize;
-                            self.memories[n] = Some(ch.clone());
-                            String::new()
-                        }
-                        _ => self.ng(),
-                    },
-                    _ => self.ng(),
-                }
-            }
-            _ => self.ng(),
-        }
-    }
-
-    pub fn store(&mut self, ch: MemoryChannel) {
-        let n = ch.number as usize;
-        let mut ch = ch;
-        if matches!(ch.extra, MemoryExtra::None) {
-            ch.extra = MemoryExtra::Yaesu { clar_offset_hz: 0, rx_clar: false, tx_clar: false, ctcss: 0, shift: 0 };
-        }
-        self.memories[n] = Some(ch);
-    }
-}
-
-impl SimRadio for Ft991aSim {
-    fn receive(&mut self, bytes: &[u8]) -> Vec<u8> {
-        self.buf.extend_from_slice(bytes);
-        let mut out = String::new();
-        while let Some(end) = self.buf.iter().position(|&b| b == b';') {
-            let raw: Vec<u8> = self.buf.drain(..=end).collect();
-            let msg = String::from_utf8_lossy(&raw[..raw.len() - 1]).trim_start().trim_end_matches(['\r', '\n']).to_string();
-            if !msg.is_empty() {
-                out.push_str(&self.handle(&msg));
-            }
-        }
-        out.into_bytes()
-    }
-
-    fn tick(&mut self, _now: Instant) -> Vec<u8> {
-        std::mem::take(&mut self.pending_out)
-    }
-}
-
 /// A simulator shared between its serving thread and the test or tool that drives it.
 pub type Shared<T> = Arc<Mutex<T>>;
 
@@ -590,7 +422,7 @@ impl<R> Drop for SimHandle<R> {
 }
 
 /// Fill a simulator with a few realistic channels.
-pub fn sample_memories(kind: RigKind) -> Vec<MemoryChannel> {
+pub fn sample_memories(_kind: RigKind) -> Vec<MemoryChannel> {
     let mut v = vec![
         MemoryChannel::new(1, 28_400_000, Mode::Usb, "10m SSB"),
         MemoryChannel::new(2, 29_600_000, Mode::Fm, "10m FM"),
@@ -600,8 +432,5 @@ pub fn sample_memories(kind: RigKind) -> Vec<MemoryChannel> {
     ];
     v[3].mode.data = true;
     v[4].mode.data = true;
-    if kind == RigKind::YaesuFt991a {
-        v.push(MemoryChannel::new(6, 146_520_000, Mode::Fm, "2m Simplex"));
-    }
     v
 }

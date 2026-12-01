@@ -1,46 +1,44 @@
 # RigDeck
 
-**The closest you can get to an SDR on your Icom 7300 and Yaesu FT-991A.**
+**The closest you can get to an SDR on your Icom 7300.**
 
-RigDeck is a native macOS control app for the **Icom IC-7300** (CI-V over USB) and the **Yaesu FT-991A** (CAT over USB). It gives your radio a live spectrum scope and GPU waterfall you can click to tune, a full control panel, a memory editor, and a rigctld server for WSJT-X and loggers. It is written in Rust from the manufacturers' published command documentation and is MIT licensed.
+Developed by K1ORT.
+
+RigDeck is a native macOS control app for the **Icom IC-7300** (CI-V over USB). It gives your radio a live spectrum scope and GPU waterfall you can click to tune, a full control panel, a memory editor, and a rigctld server for WSJT-X and loggers. It is written in Rust from Icom's published command documentation and is MIT licensed.
 
 ![RigDeck connected to an IC-7300: frequency, S-meter, sidebar controls, spectrum scope and waterfall](docs/screenshots/rigdeck-ic7300.png)
 
 ## What it does
 
-| Feature | IC-7300 | FT-991A |
-|---|---|---|
-| Spectrum scope and waterfall: click a signal to tune, drag or scroll to tune, span, centre/fixed, speed, passband overlay | yes | no (the FT-991A does not send its scope over CAT) |
-| Waterfall colour maps (classic, deep blue/green, turbo, viridis, inferno, grayscale) with floor, ceiling and brightness | yes | — |
-| Frequency: digit scroll, click, keyboard entry, band buttons, tuning step, arrow keys | yes | yes |
-| Mode, DATA, filter | yes | yes (no numbered filters over CAT) |
-| Meters: S, and Po / SWR / ALC while transmitting | yes | yes |
-| RF power | yes | yes (5–100 W) |
-| Transmit with a confirmation and an automatic unkey timer | yes | yes |
-| Follows the radio's own dial and buttons (CI-V transceive / Auto Information) | yes | yes |
-| Memory list in the sidebar: click a channel to tune to it | yes | yes |
-| Memory editor: read all, edit, CSV import with a preview, backup before every write, write with read-back verify | yes (1–99, P1, P2) | yes (1–117) |
-| rigctld server for WSJT-X and loggers (loopback by default, LAN allow-list, transmit off by default) | yes | yes |
-| TCI server (WebSocket, loopback, transmit off by default) | yes | yes |
-| Set the radio clock from the Mac (UTC) | yes | no CAT command |
-| Reconnects by itself after a USB unplug or radio power-off | yes | yes |
-| Built-in simulator, so you can try it without a radio | yes | yes |
-| 16 themes, including a red night-vision theme, and an interface size setting | yes | yes |
+| Feature | IC-7300 |
+|---|---|
+| Spectrum scope and waterfall: click a signal to tune, drag or scroll to tune, span, centre/fixed, speed, passband overlay | yes |
+| Waterfall colour maps (classic, deep blue/green, turbo, viridis, inferno, grayscale) with floor, ceiling and brightness | yes |
+| Frequency: digit scroll, click, keyboard entry, band buttons, tuning step, arrow keys | yes |
+| Mode, DATA, filter | yes |
+| Meters: S, and Po / SWR / ALC while transmitting | yes |
+| RF power | yes |
+| Transmit with a confirmation and an automatic unkey timer | yes |
+| Follows the radio's own dial and buttons (CI-V transceive) | yes |
+| Memory list in the sidebar: click a channel to tune to it | yes |
+| Memory editor: read all, edit, CSV import with a preview, backup before every write, write with read-back verify | yes (1–99, P1, P2) |
+| rigctld server for WSJT-X and loggers (loopback by default, LAN allow-list, transmit off by default) | yes |
+| TCI server (WebSocket, loopback, transmit off by default) | yes |
+| Set the radio clock from the Mac (UTC) | yes |
+| Reconnects by itself after a USB unplug or radio power-off | yes |
+| Built-in simulator, so you can try it without a radio | yes |
+| 16 themes, including a red night-vision theme, and an interface size setting | yes |
 
-Test status: the IC-7300 driver has been run against a real radio. The FT-991A driver is written from Yaesu's CAT manual and passes the simulator tests, but has **not yet been tried on a real FT-991A**. Reports from FT-991A owners are welcome (see [Contributing](#contributing)).
+Test status: the IC-7300 driver has been run against a real radio.
 
 ## Screenshots
 
-All screenshots use the built-in radio simulators and sample memory channels.
+All screenshots use the built-in radio simulator and sample memory channels.
 
 | | |
 |---|---|
-| ![Memory editor reading the IC-7300's channels](docs/screenshots/rigdeck-memories.png) | ![FT-991A in the Light theme](docs/screenshots/rigdeck-ft991a.png) |
-| Memory editor: read, edit, import and write channels, with a backup before every write | Yaesu FT-991A in the Light theme (the FT-991A does not send its scope over CAT) |
-
-![Midnight blue theme with the whole sidebar, including Support RigDeck](docs/screenshots/rigdeck-support.png)
-
-Midnight blue theme, showing the whole sidebar and the **Support RigDeck** section with the PayPal and Cash App buttons.
+| ![Memory editor reading the IC-7300's channels](docs/screenshots/rigdeck-memories.png) | ![Midnight blue theme with the whole sidebar, including Support RigDeck](docs/screenshots/rigdeck-support.png) |
+| Memory editor: read, edit, import and write channels, with a backup before every write | Midnight blue theme, showing the whole sidebar and the **Support RigDeck** section with the PayPal and Cash App buttons |
 
 ## Support development
 
@@ -55,7 +53,7 @@ The same buttons are in the app, in the sidebar under **Support RigDeck**.
 
 - macOS 13 or later. Developed and tested on Apple silicon.
 - Rust stable, 1.95 or later (the oldest version the dependencies accept). Install it with [rustup](https://rustup.rs).
-- A USB cable from the Mac to the radio. Both radios use a Silicon Labs CP210x USB serial bridge. macOS has a built-in driver for it; if your radio's port does not appear, install the CP210x VCP driver from Silicon Labs.
+- A USB cable from the Mac to the radio. The IC-7300 uses a Silicon Labs CP2102 USB serial bridge. macOS has a built-in driver for it; if your radio's port does not appear, install the CP210x VCP driver from Silicon Labs.
 
 ## Build and install
 
@@ -75,18 +73,17 @@ To run without bundling: `cargo run --release -p rigdeck-app`.
 
 1. Set up the radio (below) and connect it to the Mac with USB.
 2. Open RigDeck, pick the radio and its serial port, and click Connect.
-3. Tune with the frequency digits, the band buttons, the arrow keys, or (IC-7300) by clicking a signal on the waterfall.
+3. Tune with the frequency digits, the band buttons, the arrow keys, or by clicking a signal on the waterfall.
 
 Try it without a radio:
 
 ```bash
-open dist/RigDeck.app --args --simulator ic7300    # or ft991a
+open dist/RigDeck.app --args --simulator ic7300
 ```
 
 ### Radio settings
 
 - **IC-7300**: CI-V address 94h (the default). For the scope over USB, set CI-V USB Port to "Unlink from [REMOTE]" and CI-V USB Baud Rate to 115200 (IC-7300 Full Manual, section 19). Set CI-V Transceive ON so the app follows the radio's dial.
-- **FT-991A**: set menu 031 CAT RATE to match the app (38400 is the fastest). CAT runs on the "Enhanced" port of the radio's dual USB serial bridge.
 
 ### WSJT-X
 
@@ -109,7 +106,7 @@ rigdeck-tools rigctld --rig ic7300          # headless rigctld on 127.0.0.1:4533
 rigdeck-tools sim ic7300                    # simulator on a pseudo-terminal; prints its /dev/ttys path
 ```
 
-`--rig` is `ic7300` or `ft991a`. Without `--port`, the radio is found by its USB description. The full list of commands is at the top of `crates/rigdeck-tools/src/main.rs`.
+`--rig` is `ic7300`. Without `--port`, the radio is found by its USB description. The full list of commands is at the top of `crates/rigdeck-tools/src/main.rs`.
 
 ## How it is built
 
@@ -121,12 +118,12 @@ crates/rigdeck-tools    command-line tools
 scripts/bundle.sh       builds dist/RigDeck.app
 ```
 
-Each radio has a driver behind one `Protocol` trait (`civ.rs` for Icom, `cat.rs` for Yaesu). One engine thread owns the serial link: it sends one command at a time, matches replies, polls in the background, backs off commands the radio refuses, and unkeys the radio when a transmit time limit runs out or the app disconnects. The UI never waits on the radio.
+Each radio has a driver behind one `Protocol` trait (`civ.rs` for Icom). One engine thread owns the serial link: it sends one command at a time, matches replies, polls in the background, backs off commands the radio refuses, and unkeys the radio when a transmit time limit runs out or the app disconnects. The UI never waits on the radio.
 
 ## Contributing
 
-Contributions are welcome: bug reports, FT-991A test results, new radios, and code. See [CONTRIBUTING.md](CONTRIBUTING.md).
+Contributions are welcome: bug reports, new radios, and code. See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Licence
 
-MIT. See [LICENSE](LICENSE). RigDeck is not affiliated with Icom or Yaesu. Icom and Yaesu manuals are not included in this repository.
+MIT. See [LICENSE](LICENSE). RigDeck is not affiliated with Icom. Icom manuals are not included in this repository.

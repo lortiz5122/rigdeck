@@ -5,7 +5,6 @@
 //! byte 3 split/select, 4–8 frequency, 9–10 mode and filter, 11 data mode and tone type,
 //! 12–14 repeater tone, 15–17 tone squelch, then 4–17 again for the second VFO, then a
 //! 10-character name. FF in byte 3 clears a channel.
-//! Yaesu layout source: FT-991A CAT manual, MT command (pdf page 13).
 
 use crate::rig::{Mode, ModeSetting, RigKind};
 use serde::{Deserialize, Serialize};
@@ -18,13 +17,11 @@ pub enum MemoryExtra {
     None,
     /// The Icom 1A 00 data after the channel number (39 bytes).
     Icom { raw: Vec<u8> },
-    /// Yaesu MT fields other than frequency, mode and tag.
-    Yaesu { clar_offset_hz: i32, rx_clar: bool, tx_clar: bool, ctcss: u8, shift: u8 },
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct MemoryChannel {
-    /// Icom: 1–99, 100 = P1, 101 = P2. Yaesu: 1–99, 100–117 = P-1L … P-9U.
+    /// Icom: 1–99, 100 = P1, 101 = P2.
     pub number: u16,
     pub empty: bool,
     pub freq_hz: u64,
@@ -61,15 +58,11 @@ pub fn channel_label(kind: RigKind, n: u16) -> String {
     match (kind, n) {
         (RigKind::IcomIc7300, 100) => "P1".into(),
         (RigKind::IcomIc7300, 101) => "P2".into(),
-        (RigKind::YaesuFt991a, 100..=117) => {
-            let k = n - 100;
-            format!("P-{}{}", k / 2 + 1, if k.is_multiple_of(2) { 'L' } else { 'U' })
-        }
         _ => n.to_string(),
     }
 }
 
-/// Parse a channel label ("12", "P1", "P-3U").
+/// Parse a channel label ("12", "P1", "P2").
 pub fn parse_channel_label(kind: RigKind, s: &str) -> Option<u16> {
     let t = s.trim().trim_matches('"');
     if let Ok(n) = t.parse::<u16>() {
@@ -82,17 +75,6 @@ pub fn parse_channel_label(kind: RigKind, s: &str) -> Option<u16> {
             "P2" => Some(101),
             _ => None,
         },
-        RigKind::YaesuFt991a => {
-            let rest = u.strip_prefix("P-")?;
-            let (d, lu) = rest.split_at(rest.len().checked_sub(1)?);
-            let k: u16 = d.parse().ok()?;
-            let off = match lu {
-                "L" => 0,
-                "U" => 1,
-                _ => return None,
-            };
-            Some(100 + (k - 1) * 2 + off)
-        }
     }
 }
 
@@ -255,12 +237,6 @@ mod tests {
         let k = RigKind::IcomIc7300;
         assert_eq!(channel_label(k, 100), "P1");
         assert_eq!(parse_channel_label(k, "P2"), Some(101));
-        let y = RigKind::YaesuFt991a;
-        assert_eq!(channel_label(y, 100), "P-1L");
-        assert_eq!(channel_label(y, 117), "P-9U");
-        for n in 1..=117 {
-            assert_eq!(parse_channel_label(y, &channel_label(y, n)), Some(n));
-        }
     }
 
     #[test]

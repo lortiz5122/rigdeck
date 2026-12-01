@@ -1,7 +1,7 @@
-//! RigDeck: a native macOS control app for the Icom IC-7300 and Yaesu FT-991A.
+//! RigDeck: a native macOS control app for the Icom IC-7300.
 //!
 //! Options (for automated checks):
-//!   --simulator ic7300|ft991a   connect to the built-in simulator at launch
+//!   --simulator ic7300          connect to the built-in simulator at launch
 //!   --port /dev/cu.xxx          connect to this serial port at launch (radio from saved settings)
 //!   --screenshot FILE --after S save a PNG of the window after S seconds
 //!   --open-memories             open the Memories window
@@ -31,11 +31,10 @@ fn parse_args() -> LaunchOptions {
     while i < args.len() {
         match args[i].as_str() {
             "--simulator" => {
-                o.simulator = match args.get(i + 1).map(String::as_str) {
-                    Some("ft991a") => Some(RigKind::YaesuFt991a),
-                    _ => Some(RigKind::IcomIc7300),
-                };
-                i += 1;
+                o.simulator = Some(RigKind::IcomIc7300);
+                if args.get(i + 1).is_some_and(|v| !v.starts_with("--")) {
+                    i += 1;
+                }
             }
             "--port" => {
                 o.port = args.get(i + 1).cloned();

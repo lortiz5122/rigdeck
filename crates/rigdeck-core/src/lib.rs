@@ -1,8 +1,7 @@
-//! RigDeck core: radio-neutral control of amateur transceivers (Icom CI-V and Yaesu CAT),
-//! with no UI. Written fresh from the radio makers' documentation (see `catalogue/`).
+//! RigDeck core: radio-neutral control of amateur transceivers (Icom CI-V),
+//! with no UI. Written fresh from the radio maker's documentation (see `catalogue/`).
 
 pub mod bcd;
-pub mod cat;
 pub mod catalogue;
 pub mod civ;
 pub mod discovery;

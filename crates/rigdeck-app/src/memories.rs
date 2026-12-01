@@ -407,6 +407,5 @@ fn describe(ch: &MemoryChannel) -> String {
 pub fn file_tag(kind: RigKind) -> &'static str {
     match kind {
         RigKind::IcomIc7300 => "ic7300",
-        RigKind::YaesuFt991a => "ft991a",
     }
 }

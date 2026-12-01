@@ -101,7 +101,7 @@ pub struct ModeSetting {
     pub mode: Mode,
     /// Filter number 1–3 where the radio has numbered filters (Icom FIL1–FIL3).
     pub filter: Option<u8>,
-    /// DATA mode (Icom DATA on, Yaesu DATA-LSB/USB/FM).
+    /// DATA mode (Icom DATA on).
     pub data: bool,
 }
 
@@ -134,16 +134,14 @@ pub enum ScopeMode {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum RigKind {
     IcomIc7300,
-    YaesuFt991a,
 }
 
 impl RigKind {
-    pub const ALL: [RigKind; 2] = [RigKind::IcomIc7300, RigKind::YaesuFt991a];
+    pub const ALL: [RigKind; 1] = [RigKind::IcomIc7300];
 
     pub fn name(self) -> &'static str {
         match self {
             RigKind::IcomIc7300 => "Icom IC-7300",
-            RigKind::YaesuFt991a => "Yaesu FT-991A",
         }
     }
 
@@ -151,8 +149,6 @@ impl RigKind {
         match self {
             // CI-V USB Baud Rate default "Auto"; 115200 is needed for scope data (manual p. 19-8 *4).
             RigKind::IcomIc7300 => 115_200,
-            // Menu 031 CAT RATE: 4800/9600/19200/38400. 38400 is the fastest; set the radio to match.
-            RigKind::YaesuFt991a => 38_400,
         }
     }
 
@@ -170,36 +166,6 @@ impl RigKind {
                 bands: HF6_BANDS.to_vec(),
                 has_transceive: true,
                 has_clock: true,
-            },
-            RigKind::YaesuFt991a => Capabilities {
-                kind: self,
-                has_scope: false,
-                memory_channels: 1..=117,
-                memory_name_len: 12,
-                min_freq_hz: 30_000,
-                max_freq_hz: 470_000_000,
-                modes: vec![
-                    Mode::Lsb,
-                    Mode::Usb,
-                    Mode::Cw,
-                    Mode::CwR,
-                    Mode::Am,
-                    Mode::AmN,
-                    Mode::Fm,
-                    Mode::FmN,
-                    Mode::Rtty,
-                    Mode::RttyR,
-                    Mode::C4fm,
-                ],
-                has_filters: false,
-                bands: {
-                    let mut b = HF6_BANDS.to_vec();
-                    b.push(Band { name: "2m", start_hz: 144_000_000, end_hz: 148_000_000, default_hz: 146_520_000 });
-                    b.push(Band { name: "70cm", start_hz: 420_000_000, end_hz: 450_000_000, default_hz: 446_000_000 });
-                    b
-                },
-                has_transceive: true,
-                has_clock: false,
             },
         }
     }
@@ -255,7 +221,7 @@ pub enum Request {
     SetMode(ModeSetting),
     ReadSMeter,
     ReadPowerLevel,
-    /// RF power in percent of the radio's maximum (Icom 0–255 scale, Yaesu 5–100 W).
+    /// RF power in percent of the radio's maximum (Icom 0–255 scale).
     SetPowerLevel(u16),
     ReadPo,
     ReadSwr,
@@ -271,7 +237,7 @@ pub enum Request {
     ScopeSetSpan(u32),
     /// Sweep speed: 0 fast, 1 mid, 2 slow (Icom 27 1A).
     ScopeSetSpeed(u8),
-    /// Ask the radio to push changes (Icom CI-V transceive is a menu item; Yaesu AI1).
+    /// Ask the radio to push changes (for radios that support a push command; Icom CI-V transceive is a menu item).
     AutoInformation(bool),
     /// Set the radio's date (in whatever time zone the caller chose).
     SetDate {
@@ -333,7 +299,7 @@ pub enum Event {
     /// A mode change pushed by the radio that does not say whether DATA is on (Icom transceive 01).
     /// The engine keeps the last DATA state and re-reads the mode.
     ModeHint(ModeSetting),
-    /// Raw S-meter 0–255. Icom: 0=S0, 120=S9, 241=S9+60 dB (manual p. 19-3). Yaesu: 0–255.
+    /// Raw S-meter 0–255. Icom: 0=S0, 120=S9, 241=S9+60 dB (manual p. 19-3).
     SMeter(u16),
     /// RF power setting in percent.
     PowerLevel(u16),

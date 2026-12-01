@@ -9,9 +9,7 @@ Open an issue and include:
 - the radio model and its firmware version;
 - your macOS version and Mac model;
 - what you did, what you expected, and what happened;
-- for connection problems, the output of `rigdeck-tools ports` and `rigdeck-tools probe --rig <ic7300|ft991a>`.
-
-FT-991A owners: the FT-991A driver has not been tried on a real radio yet. A report of what works and what does not is very useful.
+- for connection problems, the output of `rigdeck-tools ports` and `rigdeck-tools probe --rig ic7300`.
 
 Please do not attach memory backups or other files that contain your own channels unless you mean to share them.
 
@@ -39,7 +37,7 @@ Please do not attach memory backups or other files that contain your own channel
 
 ## Adding a radio
 
-Implement the `Protocol` trait (see `civ.rs` and `cat.rs`), add the radio to `RigKind` in `rig.rs` with its capabilities, add a simulator in `sim.rs`, and add tests. Open an issue first if you want to discuss the approach.
+Implement the `Protocol` trait (see `civ.rs`), add the radio to `RigKind` in `rig.rs` with its capabilities, add a simulator in `sim.rs`, and add tests. Open an issue first if you want to discuss the approach.
 
 ## Licence
 

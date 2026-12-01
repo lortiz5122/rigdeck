@@ -1,9 +1,9 @@
-//! The engine against the simulated radios, over an in-memory link and over a real pty.
+//! The engine against the simulated radio, over an in-memory link and over a real pty.
 
 use rigdeck_core::engine::{Engine, EngineConfig, EngineError, Reply};
 use rigdeck_core::memory::{self, MemoryChannel};
 use rigdeck_core::rig::{Event, Mode, ModeSetting, Request, RigKind};
-use rigdeck_core::sim::{Ft991aSim, Ic7300Sim, SimHandle};
+use rigdeck_core::sim::{Ic7300Sim, SimHandle};
 use rigdeck_core::transport::{PtyMaster, SerialTransport, pipe_pair};
 use rigdeck_core::{Protocol, driver};
 use std::time::{Duration, Instant};
@@ -12,17 +12,6 @@ fn icom(sim: Ic7300Sim, polling: bool) -> (Engine, SimHandle<Ic7300Sim>) {
     let (a, b) = pipe_pair();
     let h = SimHandle::spawn(sim, Box::new(b));
     let p = driver(RigKind::IcomIc7300);
-    let mut cfg = EngineConfig::default_for(&p.capabilities());
-    if !polling {
-        cfg = cfg.without_polling();
-    }
-    (Engine::start(Box::new(a), p, cfg), h)
-}
-
-fn yaesu(sim: Ft991aSim, polling: bool) -> (Engine, SimHandle<Ft991aSim>) {
-    let (a, b) = pipe_pair();
-    let h = SimHandle::spawn(sim, Box::new(b));
-    let p = driver(RigKind::YaesuFt991a);
     let mut cfg = EngineConfig::default_for(&p.capabilities());
     if !polling {
         cfg = cfg.without_polling();
@@ -56,31 +45,12 @@ fn icom_read_and_set() {
 }
 
 #[test]
-fn yaesu_read_and_set() {
-    let (e, sim) = yaesu(Ft991aSim::default(), false);
-    assert_eq!(e.read_id().unwrap(), 670);
-    assert_eq!(e.read_frequency().unwrap(), 7_074_000);
-    assert_eq!(e.set_frequency(146_520_000).unwrap(), 146_520_000);
-    let m = e.set_mode(ModeSetting { mode: Mode::Fm, filter: None, data: false }).unwrap();
-    assert_eq!(m.mode, Mode::Fm);
-    assert_eq!(e.set_power(25).unwrap(), 25);
-    assert!(sim.radio.lock().unwrap().auto_information, "engine turns on Auto Information");
-    // The FT-991A has no scope over CAT.
-    assert_eq!(e.request(Request::ScopeOn(true)), Err(EngineError::Unsupported("scope_on")));
-}
-
-#[test]
-fn transceive_and_auto_information_update_state() {
+fn transceive_updates_state() {
     let (e, sim) = icom(Ic7300Sim::default(), false);
     sim.radio.lock().unwrap().turn_dial(21_074_000);
     wait_until("icom dial", 2, || e.state().frequency_hz == Some(21_074_000));
     sim.radio.lock().unwrap().press_mode(Mode::Cw);
     wait_until("icom mode", 2, || e.state().mode.map(|m| m.mode) == Some(Mode::Cw));
-
-    let (y, ysim) = yaesu(Ft991aSim::default(), false);
-    wait_until("AI on", 2, || ysim.radio.lock().unwrap().auto_information);
-    ysim.radio.lock().unwrap().turn_dial(3_573_000);
-    wait_until("yaesu dial", 2, || y.state().frequency_hz == Some(3_573_000));
 }
 
 #[test]
@@ -135,10 +105,6 @@ fn disconnect_while_transmitting_unkeys_first() {
                 let (e, sim) = icom(Ic7300Sim::default(), true);
                 (e, Box::new(move || !sim.radio.lock().unwrap().tx))
             }
-            RigKind::YaesuFt991a => {
-                let (e, sim) = yaesu(Ft991aSim::default(), true);
-                (e, Box::new(move || !sim.radio.lock().unwrap().tx))
-            }
         };
         e.transmit(true, Duration::from_secs(60)).unwrap();
         assert!(!unkeyed());
@@ -166,18 +132,6 @@ fn icom_memories_write_read_verify() {
     // P1 and P2.
     e.write_memory(&MemoryChannel::new(100, 14_000_000, Mode::Cw, "P1 edge")).unwrap();
     assert_eq!(e.read_memory(100).unwrap().name, "P1 edge");
-}
-
-#[test]
-fn yaesu_memories_write_read_verify() {
-    let (e, _sim) = yaesu(Ft991aSim::default(), false);
-    let planned = rigdeck_core::sim::sample_memories(RigKind::YaesuFt991a);
-    for ch in &planned {
-        e.write_memory(ch).unwrap();
-    }
-    let back: Vec<MemoryChannel> = (1..=6).map(|n| e.read_memory(n).unwrap()).collect();
-    assert!(memory::verify(&planned, &back).is_empty(), "{:?}", memory::verify(&planned, &back));
-    assert!(e.read_memory(50).unwrap().empty);
 }
 
 #[test]
@@ -228,7 +182,6 @@ fn over_a_real_pty_like_a_serial_port() {
         let path = master.slave_path.clone();
         let _sim: Box<dyn std::any::Any> = match kind {
             RigKind::IcomIc7300 => Box::new(SimHandle::spawn(Ic7300Sim::default(), Box::new(master))),
-            RigKind::YaesuFt991a => Box::new(SimHandle::spawn(Ft991aSim::default(), Box::new(master))),
         };
         let t = SerialTransport::open(&path, kind.default_baud()).unwrap();
         // A second open of the same port must fail: TIOCEXCL.
@@ -258,8 +211,8 @@ fn link_loss_is_reported_not_hung() {
 #[test]
 fn no_answer_times_out() {
     let (a, _b) = pipe_pair(); // nobody on the other end, but the link stays up
-    let p = driver(RigKind::YaesuFt991a);
-    let e = Engine::start(Box::new(a), p, EngineConfig::default_for(&RigKind::YaesuFt991a.capabilities()).without_polling());
+    let p = driver(RigKind::IcomIc7300);
+    let e = Engine::start(Box::new(a), p, EngineConfig::default_for(&RigKind::IcomIc7300.capabilities()).without_polling());
     assert_eq!(e.read_frequency(), Err(EngineError::Timeout("read_frequency")));
     assert_eq!(e.state().stats.timeouts, 1);
 }

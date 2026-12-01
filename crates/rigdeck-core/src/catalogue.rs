@@ -24,22 +24,6 @@ pub struct CivCommand {
     pub note: String,
 }
 
-#[derive(Debug, Deserialize)]
-pub struct CatCatalogue {
-    pub radio: String,
-    pub source: String,
-    pub commands: Vec<CatCommand>,
-}
-
-#[derive(Debug, Deserialize)]
-pub struct CatCommand {
-    pub name: String,
-    pub code: String,
-    pub params: String,
-    pub access: String,
-    pub page: String,
-}
-
 pub fn parse_hex(s: &str) -> Vec<u8> {
     s.split_whitespace().map(|h| u8::from_str_radix(h, 16).unwrap_or_else(|_| panic!("bad hex {h:?} in catalogue"))).collect()
 }
@@ -63,25 +47,9 @@ impl CivCatalogue {
     }
 }
 
-impl CatCatalogue {
-    pub fn code(&self, name: &str) -> &str {
-        &self
-            .commands
-            .iter()
-            .find(|c| c.name == name)
-            .unwrap_or_else(|| panic!("command {name:?} missing from {} catalogue", self.radio))
-            .code
-    }
-}
-
 pub fn ic7300() -> &'static CivCatalogue {
     static CAT: OnceLock<CivCatalogue> = OnceLock::new();
     CAT.get_or_init(|| serde_json::from_str(include_str!("../catalogue/ic7300.json")).expect("ic7300.json is valid"))
-}
-
-pub fn ft991a() -> &'static CatCatalogue {
-    static CAT: OnceLock<CatCatalogue> = OnceLock::new();
-    CAT.get_or_init(|| serde_json::from_str(include_str!("../catalogue/ft991a.json")).expect("ft991a.json is valid"))
 }
 
 #[cfg(test)]
@@ -101,12 +69,6 @@ mod tests {
             assert!(!parse_hex(&cmd.bytes).is_empty());
             assert!(!cmd.page.is_empty(), "{} has no source page", cmd.name);
         }
-        let y = ft991a();
-        for cmd in &y.commands {
-            assert_eq!(cmd.code.len(), 2);
-            assert!(cmd.code.chars().all(|c| c.is_ascii_uppercase()));
-            assert!(!cmd.page.is_empty());
-        }
     }
 
     #[test]
@@ -116,6 +78,5 @@ mod tests {
         assert_eq!(c.bytes("s_meter"), vec![0x15, 0x02]);
         assert_eq!(c.bytes("memory_contents"), vec![0x1A, 0x00]);
         assert_eq!(c.bytes("scope_wave_data"), vec![0x27, 0x00]);
-        assert_eq!(ft991a().code("frequency_vfo_a"), "FA");
     }
 }

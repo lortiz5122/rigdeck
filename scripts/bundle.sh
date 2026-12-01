@@ -27,7 +27,7 @@ cat > "$APP/Contents/Info.plist" <<PLIST
   <key>LSMinimumSystemVersion</key><string>13.0</string>
   <key>LSApplicationCategoryType</key><string>public.app-category.utilities</string>
   <key>NSHighResolutionCapable</key><true/>
-  <key>NSHumanReadableCopyright</key><string>RigDeck, written fresh from Icom and Yaesu documentation.</string>
+  <key>NSHumanReadableCopyright</key><string>RigDeck, written fresh from Icom documentation.</string>
 </dict></plist>
 PLIST
 codesign --force --sign - --options runtime "$APP/Contents/MacOS/rigdeck-tools"

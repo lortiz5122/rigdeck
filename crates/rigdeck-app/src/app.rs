@@ -8,7 +8,7 @@ use eframe::egui::{self, Color32, RichText};
 use rigdeck_core::engine::{Engine, EngineConfig};
 use rigdeck_core::rig::{Event, Mode, ModeSetting, Request, RigKind, s_meter_text};
 use rigdeck_core::rigctld::{EngineSlot, RigctldConfig, RigctldServer};
-use rigdeck_core::sim::{Ft991aSim, Ic7300Sim, SimHandle};
+use rigdeck_core::sim::{Ic7300Sim, SimHandle};
 use rigdeck_core::transport::{SerialTransport, Transport, pipe_pair};
 use rigdeck_core::{discovery, driver};
 use serde::{Deserialize, Serialize};
@@ -310,13 +310,6 @@ impl RigDeckApp {
                         }
                         self.sim = Some(Box::new(SimHandle::spawn(s, Box::new(b))));
                     }
-                    RigKind::YaesuFt991a => {
-                        let mut s = Ft991aSim::default();
-                        for ch in rigdeck_core::sim::sample_memories(kind) {
-                            s.store(ch);
-                        }
-                        self.sim = Some(Box::new(SimHandle::spawn(s, Box::new(b))));
-                    }
                 }
                 Box::new(a)
             }
@@ -398,7 +391,6 @@ impl RigDeckApp {
             match engine.read_id() {
                 Ok(id) => log.push(match kind {
                     RigKind::IcomIc7300 => format!("Connected to {} on {link} (CI-V ID {id:02X}h)", kind.name()),
-                    RigKind::YaesuFt991a => format!("Connected to {} on {link} (ID {id:04})", kind.name()),
                 }),
                 Err(e) => log.push(format!("{} on {link} did not answer: {e}", kind.name())),
             }

@@ -5,7 +5,7 @@ use crate::rig::{Capabilities, Event, Request, RigKind};
 /// What a sent request waits for.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Expect {
-    /// Nothing comes back (Yaesu set commands).
+    /// Nothing comes back (fire-and-forget set commands).
     Nothing,
     /// An OK/NG acknowledgement (Icom set commands).
     Ack,
@@ -24,7 +24,7 @@ pub struct Encoded {
 pub enum Incoming {
     /// The radio accepted the last command (Icom FB).
     Ok,
-    /// The radio refused the last command (Icom FA, Yaesu `?;`).
+    /// The radio refused the last command (Icom FA).
     Ng,
     /// A data message. `payload` is matched against [`Expect::Reply`]; `events` update state.
     Message { payload: Vec<u8>, events: Vec<Event> },
@@ -49,6 +49,5 @@ pub trait Protocol: Send {
 pub fn driver(kind: RigKind) -> Box<dyn Protocol> {
     match kind {
         RigKind::IcomIc7300 => Box::new(crate::civ::IcomCiv::ic7300()),
-        RigKind::YaesuFt991a => Box::new(crate::cat::YaesuCat::ft991a()),
     }
 }

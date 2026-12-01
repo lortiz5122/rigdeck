@@ -113,7 +113,7 @@ pub struct EngineConfig {
     pub polls: Vec<PollItem>,
     /// Longest transmission the engine allows when the caller does not say.
     pub default_tx_limit: Duration,
-    /// Ask the radio to push changes (Yaesu AI1). Icom transceive is a radio menu item.
+    /// Ask the radio to push changes (for radios that support a push command; Icom transceive is a radio menu item).
     pub auto_information: bool,
     pub max_backoff: Duration,
 }
@@ -307,10 +307,6 @@ impl Engine {
                 Some(Event::Memory(ch)) if ch.number == n => Ok(ch.clone()),
                 other => Err(EngineError::Mismatch(format!("unexpected memory answer {other:?}"))),
             },
-            // Yaesu answers ?; for an empty channel.
-            Err(EngineError::Refused(_)) if self.caps.kind == crate::rig::RigKind::YaesuFt991a => {
-                Ok(crate::memory::MemoryChannel::empty(n))
-            }
             Err(e) => Err(e),
         }
     }
